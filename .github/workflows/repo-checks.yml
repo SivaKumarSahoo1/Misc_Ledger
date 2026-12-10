@@ -1,0 +1,59 @@
+name: Repository Validation Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate-branch-name:
+    name: Branch Name Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch starts with feature/
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: |
+          if [[ ! "$BRANCH_NAME" =~ ^feature/[a-zA-Z0-9._-]+$ ]]; then
+            echo "❌ Error: Branch name '$BRANCH_NAME' must follow 'feature/<branchname>' (e.g., feature/add-docs)."
+            exit 1
+          fi
+          echo "✅ Branch name '$BRANCH_NAME' is valid!"
+
+  validate-doc-filenames:
+    name: Doc Filename Sequence Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check sequential integer prefixes in configuration_doc
+        run: |
+          python3 -c '
+          import os, re, sys
+
+          folder = "configuration_doc"
+          if not os.path.isdir(folder):
+              print(f"❌ Folder {folder}/ not found.")
+              sys.exit(1)
+
+          files = sorted(os.listdir(folder))
+          if not files:
+              print("❌ No files found in configuration_doc/.")
+              sys.exit(1)
+
+          numbers = []
+          for f in files:
+              match = re.match(r"^(\d+)_.*\.md$", f)
+              if not match:
+                  print(f"❌ Invalid filename: \"{f}\" (must start with an integer and _, e.g., 1_name.md)")
+                  sys.exit(1)
+              numbers.append((int(match.group(1)), f))
+
+          numbers.sort(key=lambda x: x[0])
+
+          for expected, (actual, fname) in enumerate(numbers, start=1):
+              if actual != expected:
+                  print(f"❌ Sequence error on \"{fname}\": expected prefix {expected}_, found {actual}_ (must be unique and +1 starting from 1)")
+                  sys.exit(1)
+
+          print(f"✅ All {len(numbers)} files in {folder}/ follow a valid 1..{len(numbers)} sequence!")
+          '
