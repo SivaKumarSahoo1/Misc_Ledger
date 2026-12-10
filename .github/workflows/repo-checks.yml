@@ -2,7 +2,7 @@ name: Repository Validation Checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [ main ]
 
 jobs:
   validate-branch-name:
@@ -57,3 +57,30 @@ jobs:
 
           print(f"✅ All {len(numbers)} files in {folder}/ follow a valid 1..{len(numbers)} sequence!")
           '
+
+  validate-commit-messages:
+    name: Commit Message Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check commit messages end with love you siva
+        run: |
+          COMMITS=$(git log --format=%s origin/${{ github.base_ref }}..HEAD)
+
+          if [ -z "$COMMITS" ]; then
+            echo "No new commits found."
+            exit 0
+          fi
+
+          while IFS= read -r msg; do
+            if [[ ! "$msg" =~ ^.+\ love\ you\ siva$ ]]; then
+              echo "❌ Invalid commit message: \"$msg\""
+              echo "   Every commit message must include a description and end with 'love you siva' (e.g., add ssh guide love you siva)."
+              exit 1
+            fi
+          done <<< "$COMMITS"
+
+          echo "✅ All commit messages end with 'love you siva'!"
